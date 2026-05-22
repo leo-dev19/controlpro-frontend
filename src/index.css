@@ -1,0 +1,36 @@
+@import "tailwindcss";
+
+@theme {
+  --color-primary-indigo: hsl(243, 75%, 59%);
+  --color-success-mint: hsl(162, 76%, 45%);
+  --color-warning-amber: hsl(38, 92%, 50%);
+  --color-danger-rose: hsl(346, 84%, 61%);
+  --color-dark-bg: hsl(222, 47%, 11%);
+  --color-dark-card: hsl(217, 33%, 17%);
+  --color-dark-border: hsl(215, 25%, 27%);
+}
+
+body {
+  background-color: var(--color-dark-bg);
+  color: #f8fafc;
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  margin: 0;
+  padding: 0;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Glassmorphism custom classes */
+.glass-panel {
+  background: rgba(30, 41, 59, 0.7);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.glass-card {
+  background: rgba(30, 41, 59, 0.45);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+}

@@ -43,6 +43,9 @@ export const Layout: React.FC<LayoutProps> = ({
         { id: 'history', label: 'Mi Historial', icon: Calendar },
       ];
 
+  const tenantName = localStorage.getItem('tenantName') || 'Empresa Demo';
+  const subdomain = localStorage.getItem('subdomain') || 'miempresa';
+
   return (
     <div className="min-h-screen flex bg-[#0B0F19] text-white">
       {/* Sidebar Desktop */}
@@ -57,8 +60,8 @@ export const Layout: React.FC<LayoutProps> = ({
               <span className="font-extrabold text-lg tracking-tight">
                 Control<span className="text-primary-indigo">Pro</span>
               </span>
-              <span className="text-[10px] text-slate-500 block -mt-1 font-mono uppercase tracking-wider">
-                Tenant: miempresa
+              <span className="text-[10px] text-slate-500 block -mt-1 font-mono uppercase tracking-wider" title={tenantName}>
+                Tenant: {subdomain}
               </span>
             </div>
           </div>

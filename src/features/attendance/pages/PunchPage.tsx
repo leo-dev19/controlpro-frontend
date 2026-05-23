@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Clock, MapPin, CheckCircle, Navigation, AlertCircle, AlertTriangle } from 'lucide-react';
+import { Clock, CheckCircle, Navigation, AlertCircle, AlertTriangle } from 'lucide-react';
 import axiosClient from '../../../api/axiosClient';
 
 export const PunchPage: React.FC = () => {

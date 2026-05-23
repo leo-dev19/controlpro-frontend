@@ -3,7 +3,7 @@ import { LoginPage } from './features/auth/pages/LoginPage';
 import { Layout } from './components/Layout';
 import { DashboardPage } from './features/dashboard/pages/DashboardPage';
 import { PunchPage } from './features/attendance/pages/PunchPage';
-import { Plus, Check, X, Calendar, UserPlus, FileDown, Layers, Clock, Users } from 'lucide-react';
+import { Plus, Check, X, UserPlus, FileDown, Layers, Clock, Users } from 'lucide-react';
 import axiosClient from './api/axiosClient';
 
 function App() {
@@ -21,6 +21,14 @@ function App() {
   const [schedules, setSchedules] = useState<any[]>([]);
   const [activeSubTab, setActiveSubTab] = useState<'employees' | 'departments'>('employees');
   const [myHistory, setMyHistory] = useState<any[]>([]);
+
+  // Incident Module States
+  const [incidents, setIncidents] = useState<any[]>([]); // global for admin
+  const [myIncidents, setMyIncidents] = useState<any[]>([]); // for logged employee
+  const [showJustifyModal, setShowJustifyModal] = useState(false);
+  const [selectedIncidentId, setSelectedIncidentId] = useState<number | null>(null);
+  const [justifyReason, setJustifyReason] = useState('');
+  const [justifyAttachment, setJustifyAttachment] = useState('');
 
   // Modal Visibility States
   const [showEmployeeModal, setShowEmployeeModal] = useState(false);
@@ -62,14 +70,16 @@ function App() {
   // Fetch admin databases
   const fetchAdminData = async () => {
     try {
-      const [empRes, deptRes, schRes] = await Promise.all([
+      const [empRes, deptRes, schRes, incRes] = await Promise.all([
         axiosClient.get('/employees'),
         axiosClient.get('/departments'),
-        axiosClient.get('/schedules')
+        axiosClient.get('/schedules'),
+        axiosClient.get('/incidents/all')
       ]);
       setEmployees(empRes.data);
       setDepartments(deptRes.data);
       setSchedules(schRes.data);
+      setIncidents(incRes.data);
     } catch (err) {
       console.error('Error fetching admin data:', err);
     }
@@ -83,10 +93,14 @@ function App() {
 
   const fetchMyHistory = async () => {
     try {
-      const res = await axiosClient.get('/attendance/my-history');
-      setMyHistory(res.data);
+      const [historyRes, incidentsRes] = await Promise.all([
+        axiosClient.get('/attendance/my-history'),
+        axiosClient.get('/incidents/my-incidents')
+      ]);
+      setMyHistory(historyRes.data);
+      setMyIncidents(incidentsRes.data);
     } catch (err) {
-      console.error('Error fetching my history:', err);
+      console.error('Error fetching employee history and incidents:', err);
     }
   };
 
@@ -254,6 +268,47 @@ function App() {
       } catch (err: any) {
         alert(err.response?.data?.message || 'Error al eliminar horario');
       }
+    }
+  };
+
+  const handleReviewIncident = async (id: number, status: 'APPROVED' | 'REJECTED') => {
+    const notes = window.prompt(`Ingrese notas para la revisión (opcional):`);
+    if (notes === null) return;
+    try {
+      await axiosClient.post(`/incidents/${id}/review`, { status, reviewNotes: notes });
+      fetchAdminData();
+      alert(`Incidencia ${status === 'APPROVED' ? 'aprobada' : 'rechazada'} exitosamente.`);
+    } catch (err: any) {
+      alert(err.response?.data?.message || 'Error al revisar incidencia');
+    }
+  };
+
+  const handleOpenJustifyModal = (incidentId: number) => {
+    setSelectedIncidentId(incidentId);
+    setJustifyReason('');
+    setJustifyAttachment('');
+    setShowJustifyModal(true);
+  };
+
+  const handleSubmitJustification = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedIncidentId) return;
+    setFormError('');
+    setFormSuccess('');
+
+    try {
+      await axiosClient.post(`/incidents/${selectedIncidentId}/justify`, {
+        reason: justifyReason,
+        attachmentUrl: justifyAttachment || null
+      });
+      setFormSuccess('Justificación enviada exitosamente');
+      fetchMyHistory();
+      setTimeout(() => {
+        setShowJustifyModal(false);
+        setFormSuccess('');
+      }, 1500);
+    } catch (err: any) {
+      setFormError(err.response?.data?.message || 'Error al enviar justificación');
     }
   };
 
@@ -486,48 +541,68 @@ function App() {
               <th className="p-4 text-right">Acción</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-800/40 text-xs">
-            {[
-              { name: 'Bruce Wayne', type: 'Tardanza (25 min)', date: '2026-05-21', reason: 'Retraso de transporte por accidente vial', file: 'justificante_transporte.pdf', status: 'PENDING' },
-              { name: 'Arthur Curry', type: 'Falta Completa', date: '2026-05-20', reason: 'Consulta médica programada', file: 'receta_salud.png', status: 'PENDING' },
-              { name: 'Barry Allen', type: 'Tardanza (12 min)', date: '2026-05-18', reason: 'Trámite notarial urgente', file: 'constancia_tramite.pdf', status: 'APPROVED' },
-            ].map((inc, i) => (
-              <tr key={i} className="hover:bg-slate-800/20 transition-all text-slate-300">
-                <td className="p-4 font-semibold text-slate-200">{inc.name}</td>
-                <td className="p-4 text-warning-amber font-medium">{inc.type}</td>
-                <td className="p-4 font-mono text-slate-400">{inc.date}</td>
-                <td className="p-4 max-w-xs truncate text-slate-400" title={inc.reason}>{inc.reason}</td>
-                <td className="p-4">
-                  <a href="#view" className="text-primary-indigo hover:underline flex items-center gap-1">
-                    <FileDown className="w-3.5 h-3.5" />
-                    {inc.file}
-                  </a>
-                </td>
-                <td className="p-4">
-                  <span className={`px-2 py-0.5 rounded-full text-[9px] font-bold border ${
-                    inc.status === 'PENDING' 
-                      ? 'bg-warning-amber/10 border-warning-amber/20 text-warning-amber' 
-                      : 'bg-success-mint/10 border-success-mint/20 text-success-mint'
-                  }`}>
-                    {inc.status === 'PENDING' ? 'Pendiente' : 'Aprobado'}
-                  </span>
-                </td>
-                <td className="p-4 text-right">
-                  {inc.status === 'PENDING' ? (
-                    <div className="flex justify-end gap-2">
-                      <button className="p-1 rounded bg-success-mint/10 border border-success-mint/30 text-success-mint hover:bg-success-mint hover:text-white transition-all cursor-pointer">
-                        <Check className="w-3.5 h-3.5" />
-                      </button>
-                      <button className="p-1 rounded bg-danger-rose/10 border border-danger-rose/30 text-danger-rose hover:bg-danger-rose hover:text-white transition-all cursor-pointer">
-                        <X className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  ) : (
-                    <span className="text-[10px] text-slate-500 font-mono">Revisado</span>
-                  )}
-                </td>
+          <tbody className="divide-y divide-slate-800/40 text-xs text-slate-300">
+            {incidents.length === 0 ? (
+              <tr>
+                <td colSpan={7} className="p-8 text-center text-slate-500">No hay justificaciones pendientes.</td>
               </tr>
-            ))}
+            ) : (
+              incidents.map((inc) => (
+                <tr key={inc.id} className="hover:bg-slate-800/20 transition-all">
+                  <td className="p-4 font-semibold text-slate-200">
+                    {inc.employee ? `${inc.employee.firstName} ${inc.employee.lastName}` : 'Desconocido'}
+                  </td>
+                  <td className="p-4 text-warning-amber font-medium">
+                    {inc.type}
+                  </td>
+                  <td className="p-4 font-mono text-slate-400">{inc.date}</td>
+                  <td className="p-4 max-w-xs truncate text-slate-400" title={inc.reason}>{inc.reason}</td>
+                  <td className="p-4">
+                    {inc.attachmentUrl ? (
+                      <a href={inc.attachmentUrl} target="_blank" rel="noreferrer" className="text-primary-indigo hover:underline flex items-center gap-1">
+                        <FileDown className="w-3.5 h-3.5" />
+                        Ver Adjunto
+                      </a>
+                    ) : (
+                      <span className="text-slate-600 font-medium">Sin adjunto</span>
+                    )}
+                  </td>
+                  <td className="p-4">
+                    <span className={`px-2 py-0.5 rounded-full text-[9px] font-bold border ${
+                      inc.status === 'PENDING' 
+                        ? 'bg-warning-amber/10 border-warning-amber/20 text-warning-amber' 
+                        : inc.status === 'APPROVED'
+                        ? 'bg-success-mint/10 border-success-mint/20 text-success-mint'
+                        : 'bg-danger-rose/10 border-danger-rose/20 text-danger-rose'
+                    }`}>
+                      {inc.status === 'PENDING' ? 'Pendiente' : inc.status === 'APPROVED' ? 'Aprobado' : 'Rechazado'}
+                    </span>
+                  </td>
+                  <td className="p-4 text-right">
+                    {inc.status === 'PENDING' ? (
+                      <div className="flex justify-end gap-2">
+                        <button 
+                          onClick={() => handleReviewIncident(inc.id, 'APPROVED')}
+                          className="p-1 rounded bg-success-mint/10 border border-success-mint/30 text-success-mint hover:bg-success-mint hover:text-white transition-all cursor-pointer"
+                          title="Aprobar"
+                        >
+                          <Check className="w-3.5 h-3.5" />
+                        </button>
+                        <button 
+                          onClick={() => handleReviewIncident(inc.id, 'REJECTED')}
+                          className="p-1 rounded bg-danger-rose/10 border border-danger-rose/30 text-danger-rose hover:bg-danger-rose hover:text-white transition-all cursor-pointer"
+                          title="Rechazar"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    ) : (
+                      <span className="text-[10px] text-slate-500 font-mono">Revisado</span>
+                    )}
+                  </td>
+                </tr>
+              ))
+            )}
           </tbody>
         </table>
       </div>
@@ -566,40 +641,72 @@ function App() {
                   <td colSpan={6} className="p-8 text-center text-slate-500">No hay registros de asistencia.</td>
                 </tr>
               ) : (
-                myHistory.map((row, i) => (
-                  <tr key={row.id || i} className="hover:bg-slate-800/20 transition-all">
-                    <td className="p-4 font-mono text-slate-400">{row.date}</td>
-                    <td className="p-4 font-mono">{formatDateTime(row.checkIn)}</td>
-                    <td className="p-4 font-mono">{formatDateTime(row.checkOut)}</td>
-                    <td className="p-4">
-                      <span className={`px-2 py-0.5 rounded-full text-[9px] font-bold border ${
-                        row.status === 'PUNCTUAL' 
-                          ? 'bg-success-mint/10 border-success-mint/20 text-success-mint' 
-                          : row.status === 'LATE'
-                          ? 'bg-warning-amber/10 border-warning-amber/20 text-warning-amber'
-                          : row.status === 'JUSTIFIED'
-                          ? 'bg-indigo-500/10 border-indigo-500/25 text-indigo-400'
-                          : 'bg-danger-rose/10 border-danger-rose/20 text-danger-rose'
-                      }`}>
-                        {row.status === 'PUNCTUAL' ? 'Puntual' : row.status === 'LATE' ? 'Tardanza' : row.status === 'JUSTIFIED' ? 'Justificado' : 'Falta'}
-                      </span>
-                    </td>
-                    <td className="p-4 font-mono text-slate-400">
-                      {row.minutesLate > 0 ? `${row.minutesLate} min` : '--'}
-                    </td>
-                    <td className="p-4 text-right">
-                      {row.status === 'LATE' && (
-                        <button className="text-primary-indigo hover:underline font-semibold cursor-pointer">Justificar</button>
-                      )}
-                      {row.status === 'JUSTIFIED' && (
-                        <span className="text-[10px] text-slate-500 font-medium">Aprobada</span>
-                      )}
-                      {row.status === 'PUNCTUAL' && (
-                        <span className="text-slate-600 font-medium">-</span>
-                      )}
-                    </td>
-                  </tr>
-                ))
+                myHistory.map((row, i) => {
+                  const incident = myIncidents.find(inc => inc.attendance && inc.attendance.id === row.id);
+                  
+                  const renderJustificationCell = () => {
+                    if (!incident) return <span className="text-slate-600">-</span>;
+                    if (incident.status === 'APPROVED') {
+                      return <span className="text-success-mint font-semibold text-[10px]">Aprobada</span>;
+                    }
+                    if (incident.status === 'REJECTED') {
+                      return (
+                        <div className="flex flex-col items-end gap-1">
+                          <span className="text-danger-rose font-semibold text-[10px]">Rechazada</span>
+                          <button 
+                            onClick={() => handleOpenJustifyModal(incident.id)}
+                            className="text-primary-indigo hover:underline text-[10px] font-bold cursor-pointer"
+                          >
+                            Re-justificar
+                          </button>
+                        </div>
+                      );
+                    }
+                    if (incident.status === 'PENDING') {
+                      const isUserJustified = incident.attachmentUrl || (incident.reason && !incident.reason.startsWith("Tardanza automática"));
+                      if (isUserJustified) {
+                        return <span className="text-warning-amber font-medium text-[10px]">En Revisión</span>;
+                      } else {
+                        return (
+                          <button 
+                            onClick={() => handleOpenJustifyModal(incident.id)}
+                            className="text-primary-indigo hover:underline font-semibold cursor-pointer"
+                          >
+                            Justificar
+                          </button>
+                        );
+                      }
+                    }
+                    return <span className="text-slate-600">-</span>;
+                  };
+
+                  return (
+                    <tr key={row.id || i} className="hover:bg-slate-800/20 transition-all">
+                      <td className="p-4 font-mono text-slate-400">{row.date}</td>
+                      <td className="p-4 font-mono">{formatDateTime(row.checkIn)}</td>
+                      <td className="p-4 font-mono">{formatDateTime(row.checkOut)}</td>
+                      <td className="p-4">
+                        <span className={`px-2 py-0.5 rounded-full text-[9px] font-bold border ${
+                          row.status === 'PUNCTUAL' 
+                            ? 'bg-success-mint/10 border-success-mint/20 text-success-mint' 
+                            : row.status === 'LATE'
+                            ? 'bg-warning-amber/10 border-warning-amber/20 text-warning-amber'
+                            : row.status === 'JUSTIFIED'
+                            ? 'bg-indigo-500/10 border-indigo-500/25 text-indigo-400'
+                            : 'bg-danger-rose/10 border-danger-rose/20 text-danger-rose'
+                        }`}>
+                          {row.status === 'PUNCTUAL' ? 'Puntual' : row.status === 'LATE' ? 'Tardanza' : row.status === 'JUSTIFIED' ? 'Justificado' : 'Falta'}
+                        </span>
+                      </td>
+                      <td className="p-4 font-mono text-slate-400">
+                        {row.minutesLate > 0 ? `${row.minutesLate} min` : '--'}
+                      </td>
+                      <td className="p-4 text-right">
+                        {renderJustificationCell()}
+                      </td>
+                    </tr>
+                  );
+                })
               )}
             </tbody>
           </table>
@@ -958,6 +1065,53 @@ function App() {
                 className="w-full bg-primary-indigo hover:bg-opacity-90 text-white text-xs font-bold py-3 rounded-xl transition-all cursor-pointer"
               >
                 Asignar Horario
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* 5. Modal: Justificar Incidencia */}
+      {showJustifyModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+          <div className="glass-panel max-w-md w-full p-6 rounded-2xl border border-slate-800 shadow-2xl relative">
+            <button 
+              onClick={() => { setShowJustifyModal(false); setFormError(''); }}
+              className="absolute top-4 right-4 text-slate-400 hover:text-white cursor-pointer"
+            >
+              <X className="w-5 h-5" />
+            </button>
+            <h2 className="text-lg font-bold text-white mb-4">Justificar Asistencia</h2>
+            <form onSubmit={handleSubmitJustification} className="space-y-4">
+              <div>
+                <label className="block text-xs font-semibold text-slate-400 mb-1.5 uppercase">Motivo / Sustento</label>
+                <textarea 
+                  value={justifyReason}
+                  onChange={(e) => setJustifyReason(e.target.value)}
+                  placeholder="Explique el motivo del retraso o inasistencia..."
+                  className="w-full bg-slate-900 border border-slate-800 rounded-xl px-4 py-2.5 text-sm text-slate-200 focus:outline-none focus:border-primary-indigo h-28 resize-none"
+                  required
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-400 mb-1.5 uppercase">Enlace a Documento / Evidencia (Opcional)</label>
+                <input 
+                  type="url" 
+                  value={justifyAttachment}
+                  onChange={(e) => setJustifyAttachment(e.target.value)}
+                  placeholder="Ej: http://drive.google.com/archivo.pdf"
+                  className="w-full bg-slate-900 border border-slate-800 rounded-xl px-4 py-2.5 text-sm text-slate-200 focus:outline-none focus:border-primary-indigo"
+                />
+              </div>
+
+              {formError && <p className="text-xs text-danger-rose font-medium">{formError}</p>}
+              {formSuccess && <p className="text-xs text-success-mint font-medium">{formSuccess}</p>}
+
+              <button 
+                type="submit"
+                className="w-full bg-primary-indigo hover:bg-opacity-90 text-white text-xs font-bold py-3 rounded-xl transition-all cursor-pointer"
+              >
+                Enviar Justificación
               </button>
             </form>
           </div>

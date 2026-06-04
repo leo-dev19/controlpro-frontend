@@ -47,7 +47,7 @@ function App() {
     phone: '',
     departmentId: '',
     position: '',
-    hireDate: new Date().toISOString().substring(0, 10),
+    hireDate: new Date().toLocaleDateString('en-CA'),
     password: ''
   });
   const [schForm, setSchForm] = useState({
@@ -60,7 +60,7 @@ function App() {
   const [assignForm, setAssignForm] = useState({
     employeeId: '',
     scheduleId: '',
-    startDate: new Date().toISOString().substring(0, 10),
+    startDate: new Date().toLocaleDateString('en-CA'),
     endDate: ''
   });
 
@@ -167,7 +167,7 @@ function App() {
         phone: '',
         departmentId: '',
         position: '',
-        hireDate: new Date().toISOString().substring(0, 10),
+        hireDate: new Date().toLocaleDateString('en-CA'),
         password: ''
       });
       fetchAdminData();
@@ -225,7 +225,7 @@ function App() {
       setAssignForm({
         employeeId: '',
         scheduleId: '',
-        startDate: new Date().toISOString().substring(0, 10),
+        startDate: new Date().toLocaleDateString('en-CA'),
         endDate: ''
       });
       fetchAdminData();

@@ -13,6 +13,8 @@ export const PunchPage: React.FC = () => {
   // Real data state
   const [todayAttendance, setTodayAttendance] = useState<any>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [hasSchedule, setHasSchedule] = useState<boolean | null>(null);
+  const [scheduleDetails, setScheduleDetails] = useState<any>(null);
 
   // Update clock every second
   useEffect(() => {
@@ -40,20 +42,47 @@ export const PunchPage: React.FC = () => {
     }
   }, []);
 
-  const fetchTodayAttendance = async () => {
+  const fetchTodayAttendance = async (showLoader = false) => {
     try {
-      setIsLoading(true);
+      if (showLoader) setIsLoading(true);
       const res = await axiosClient.get('/attendance/today');
       setTodayAttendance(res.data);
     } catch (err) {
       console.error("Error al obtener asistencia de hoy", err);
     } finally {
-      setIsLoading(false);
+      if (showLoader) setIsLoading(false);
     }
   };
 
+  const fetchMySchedule = async (showLoader = false) => {
+    try {
+      if (showLoader) setIsLoading(true);
+      const res = await axiosClient.get('/schedules/my-schedule');
+      if (res.status === 204 || !res.data) {
+        setHasSchedule(false);
+      } else {
+        setHasSchedule(true);
+        setScheduleDetails(res.data);
+      }
+    } catch (err) {
+      console.error("Error al obtener el horario del empleado", err);
+      setHasSchedule(false);
+    } finally {
+      if (showLoader) setIsLoading(false);
+    }
+  };
+
+  const fetchInitialData = async () => {
+    setIsLoading(true);
+    await Promise.all([
+      fetchTodayAttendance(false),
+      fetchMySchedule(false)
+    ]);
+    setIsLoading(false);
+  };
+
   useEffect(() => {
-    fetchTodayAttendance();
+    fetchInitialData();
   }, []);
 
   const handlePunch = async () => {
@@ -131,6 +160,17 @@ export const PunchPage: React.FC = () => {
         <p className="text-sm text-slate-400 mt-1">Registra tu entrada y salida del día laboral.</p>
       </div>
 
+      {/* Warning Banner when schedule is missing */}
+      {hasSchedule === false && (
+        <div className="glass-panel border-warning-amber/30 bg-warning-amber/5 p-4 rounded-xl flex items-start gap-3 animate-pulse">
+          <AlertCircle className="w-5 h-5 text-warning-amber shrink-0 mt-0.5" />
+          <div>
+            <h4 className="text-xs font-bold text-warning-amber uppercase tracking-wider">Atención: Sin Horario Asignado</h4>
+            <p className="text-xs text-slate-300 mt-1">No tienes una plantilla de horario activa vinculada a tu cuenta para el día de hoy. Ponte en contacto con el área de RRHH o tu administrador para habilitar tu registro.</p>
+          </div>
+        </div>
+      )}
+
       {/* Clock Panel */}
       <div className="glass-panel p-8 rounded-2xl flex flex-col items-center justify-center text-center shadow-xl relative overflow-hidden">
         <div className="absolute top-0 inset-x-0 h-1 bg-gradient-to-r from-primary-indigo to-success-mint"></div>
@@ -172,7 +212,18 @@ export const PunchPage: React.FC = () => {
             <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">Cargando...</span>
           </div>
         ) : punchState === 'IDLE' && (
-          hasCheckedOut ? (
+          hasSchedule === false ? (
+            <button
+              disabled
+              className="w-36 h-36 rounded-full bg-slate-800/40 border-4 border-slate-700/30 text-slate-500 flex flex-col items-center justify-center font-bold text-sm shadow-inner cursor-not-allowed opacity-70"
+            >
+              <AlertTriangle className="w-6 h-6 mb-2 text-slate-500" />
+              <span>BLOQUEADO</span>
+              <span className="text-[9px] font-medium text-slate-600 mt-1 uppercase tracking-wider">
+                Sin Horario
+              </span>
+            </button>
+          ) : hasCheckedOut ? (
             <div className="w-36 h-36 rounded-full bg-slate-900 border-4 border-slate-800/50 text-slate-500 flex flex-col items-center justify-center font-bold text-sm text-center px-4">
               <CheckCircle className="w-8 h-8 mb-1.5 text-slate-600" />
               <span className="text-xs font-bold uppercase tracking-wide">Jornada</span>
